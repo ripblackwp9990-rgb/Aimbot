@@ -10,7 +10,7 @@ local gui = Instance.new("ScreenGui", game.CoreGui)
 gui.Name = "AimbotESP"
 gui.ResetOnSpawn = false
 
---// BOTÃO 🏹 (MÓVEL)
+--// BOTÃO DE ABRIR MENU (MÓVEL)
 local openBtn = Instance.new("TextButton", gui)
 openBtn.Size = UDim2.fromOffset(36,36)
 openBtn.Position = UDim2.fromScale(0.92,0.55)
@@ -71,6 +71,7 @@ local autoNearest = false
 local targetPlayer = nil
 local espObjects = {}
 local playerButtons = {}
+local crossEnabled = false -- mira independente
 
 --// PLAYER MAIS PRÓXIMO
 local function getNearestPlayer()
@@ -91,14 +92,12 @@ local function getNearestPlayer()
 	return closest
 end
 
---// AIMBOT (FUNCIONA APÓS MORRER)
+--// AIMBOT
 RunService.RenderStepped:Connect(function()
 	if not aiming then return end
-
 	if autoNearest then
 		targetPlayer = getNearestPlayer()
 	end
-
 	if targetPlayer and targetPlayer.Character then
 		local hrp = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
 		if hrp then
@@ -107,7 +106,7 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
---// ESP (RECRIA APÓS RESPAWN)
+--// ESP
 local function clearESP()
 	for _,v in pairs(espObjects) do
 		v:Destroy()
@@ -117,6 +116,7 @@ end
 
 local function createESPForPlayer(p)
 	if p == player then return end
+
 	local function addBox(char)
 		local hrp = char:FindFirstChild("HumanoidRootPart")
 		if hrp then
@@ -125,14 +125,42 @@ local function createESPForPlayer(p)
 			box.Size = Vector3.new(2,3,1)
 			box.Color = BrickColor.new("Bright red")
 			box.AlwaysOnTop = true
+			box.Transparency = 0.7
 			box.ZIndex = 10
 			box.Parent = Camera
+
+			local nameBill = Instance.new("BillboardGui")
+			nameBill.Adornee = hrp
+			nameBill.Size = UDim2.fromOffset(200,50)
+			nameBill.StudsOffset = Vector3.new(0,2,0)
+			nameBill.AlwaysOnTop = true
+			nameBill.Parent = Camera
+
+			local nameLabel = Instance.new("TextLabel", nameBill)
+			nameLabel.Size = UDim2.fromScale(1,1)
+			nameLabel.BackgroundTransparency = 1
+			nameLabel.TextColor3 = Color3.new(1,1,1)
+			nameLabel.Font = Enum.Font.GothamBold
+			nameLabel.TextSize = 14
+
+			local conn
+			conn = RunService.RenderStepped:Connect(function()
+				if not espEnabled or not char.Parent then
+					box:Destroy()
+					nameBill:Destroy()
+					conn:Disconnect()
+					return
+				end
+				local dist = (hrp.Position - player.Character.HumanoidRootPart.Position).Magnitude
+				nameLabel.Text = p.Name.." ["..math.floor(dist).."m]"
+			end)
+
 			table.insert(espObjects, box)
+			table.insert(espObjects, nameBill)
 		end
 	end
-	-- ESP pro character atual
+
 	if p.Character then addBox(p.Character) end
-	-- ESP pro respawn futuro
 	p.CharacterAdded:Connect(addBox)
 end
 
@@ -156,6 +184,7 @@ local function loadMenu()
 	aimbotBtn.MouseButton1Click:Connect(function()
 		aiming = not aiming
 		aimbotBtn.Text = aiming and "AIMBOT: ON" or "AIMBOT: OFF"
+		cross.Visible = aiming and crossEnabled
 	end)
 	y += 36
 
@@ -190,22 +219,20 @@ local function loadMenu()
 			targetPlayer = p
 			autoNearest = false
 			aiming = true
+			cross.Visible = crossEnabled
 		end)
 		playerButtons[p] = b
 		y += 32
 		scroll.CanvasSize = UDim2.new(0,0,0,y)
 	end
 
-	-- Adiciona todos players existentes
 	for _,p in pairs(Players:GetPlayers()) do
 		addPlayerButton(p)
 	end
-
-	-- Conexão para novos players
 	Players.PlayerAdded:Connect(addPlayerButton)
 end
 
---// ABRIR / FECHAR
+--// ABRIR / FECHAR MENU
 openBtn.MouseButton1Click:Connect(function()
 	frame.Visible = not frame.Visible
 	if frame.Visible then
